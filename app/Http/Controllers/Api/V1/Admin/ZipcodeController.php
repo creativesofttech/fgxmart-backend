@@ -26,12 +26,9 @@ class ZipcodeController extends Controller
     {
         $data = $request->validate([
             'country_id' => ['required', 'integer', 'exists:countries,id', Rule::unique('zipcodes', 'country_id')->ignore($zipcode?->id)],
-            'zipcodes' => ['required', 'string', 'max:50000'],
+            'zipcodes' => ['required', 'string', 'max:10000000'],
         ]);
         $codes = array_map(fn ($code) => strtoupper(trim(preg_replace('/\s+/', ' ', $code))), explode(',', $data['zipcodes']));
-        if (count($codes) > 1000) {
-            throw ValidationException::withMessages(['zipcodes' => 'Enter up to 1,000 comma-separated zipcodes per country.']);
-        }
         foreach ($codes as $code) {
             if (!preg_match('/^[A-Z0-9][A-Z0-9 -]{0,19}$/D', $code)) {
                 throw ValidationException::withMessages(['zipcodes' => 'Each zipcode must be 1–20 letters or digits, with spaces or hyphens allowed. Separate entries with commas and do not leave empty entries.']);
