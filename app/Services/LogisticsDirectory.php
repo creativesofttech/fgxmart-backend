@@ -69,7 +69,7 @@ class LogisticsDirectory
                 if (isset($seen[$row['id']])) throw new RuntimeException('Duplicate Logistics ID across directory pages.');
                 $seen[$row['id']] = true; $rows[] = $row;
             }
-            if ($progress) $progress($resource, $page, $lastPage);
+            if ($progress) $progress($resource, $page, $lastPage, count($rows));
             if ($page === $lastPage) break;
             if (!$result['data']) throw new RuntimeException('Incomplete Logistics directory page.');
         }

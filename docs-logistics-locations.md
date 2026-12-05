@@ -37,7 +37,7 @@ In production configure the hosting scheduler to execute `php artisan schedule:r
 
 ## Application behavior
 
-- `/admin/countries` and `/admin/zipcodes` are read-only directory views. Refresh view reloads local records; run the Artisan command for an immediate upstream sync. Old mutation routes are removed.
+- `/admin/countries` and `/admin/zipcodes` are read-only directory views. Refresh view reloads local records. **Update Countries** queues a complete upstream import of countries and zipcodes and displays saved progress, approximate time remaining, and a success/failure alert. It requires the `countries.sync` permission (Super Admin has access automatically). Other admins require both the relevant directory view permission and explicit sync permission. Old record-editing routes remain removed.
 - Public country lists exclude inactive countries. Public postcode lookup searches active records, groups duplicate postcode areas, and returns paginated strings plus `meta`. Admin postcode lookup retains individual area records and supports country, text and activity filters.
 - Header postcode search queries the local API and loads more pages on request. Stored selections are checked with an exact postcode lookup, including codes beyond the first page.
 - New/updated addresses require a locally active country. At order submission, including saved addresses, the backend queries Logistics again. Inactive countries/unknown postcodes are rejected and upstream failures return a retryable 503.
@@ -51,3 +51,17 @@ php vendor/bin/pest
 ```
 
 Integration tests fake the upstream service and exercise Basic authentication, source/local ID mapping, multi-page imports, duplicate areas, repeat imports, inactive records, failed snapshots, live destination validation, view permissions, read-only routes and public postcode pagination.
+
+## Admin-requested imports
+
+Deploy the new migration with `php artisan migrate --force` to create `location_sync_runs` and seed `countries.sync`. The existing scheduler handles manual updates through `logistics:sync-locations --pending` every minute, in the background. No separate Laravel queue worker is required. Keep the production `schedule:run` cron configured every minute; restart a long-running `schedule:work` process after deploying schedule changes. The default five-minute import also runs in the background and uses the same worker lock and progress tracking.
+
+`POST /api/v1/admin/countries/sync` returns 202 immediately with the queued/running update. Duplicate requests share the active run. Authenticated directory viewers poll `GET /api/v1/admin/countries/sync` or `/api/v1/admin/zipcodes/sync` to retrieve progress. The browser does not run the import or hold an HTTP connection open for it. Navigation/reloads do not interrupt the update. Closing the page stops browser polling but the scheduler continues the import.
+
+Manual imports normally begin within a minute; a running automatic import can delay them. Estimates use local record counts and observed page-fetch speed, then adjust as upstream pagination becomes known. Progress stays below 100% until the complete directory is committed. If no progress arrives for three minutes, the UI reports a delay and hides the estimate rather than inventing a completion time. If the scheduler is disabled, requests remain queued and show a scheduler warning. Failed updates retain the previous directory and permit retry. A later worker detects an interrupted run after its worker lock is released or expires (one hour).
+
+For manual server-side processing of an already queued request:
+
+```sh
+php artisan logistics:sync-locations --pending
+```

@@ -15,6 +15,7 @@ class PermissionSeeder extends Seeder
      */
     public function run(): void
     {
+        Permission::firstOrCreate(['slug' => 'countries.sync'], ['name' => 'Countries Sync from Logistics']);
         $modules = [
             'Roles',
             'Users',

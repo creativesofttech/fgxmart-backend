@@ -22,7 +22,8 @@ class AuthorizeAdmin
         abort_unless(in_array($module, $modules, true), 403, 'Unknown admin resource.');
 
         $action = match ($request->route()->getActionMethod()) {
-            'index', 'show', 'adminIndex', 'adminShow' => 'index',
+            'index', 'show', 'adminIndex', 'adminShow', 'syncStatus' => 'index',
+            'requestSync' => 'sync',
             'store', 'upload', 'generateSku' => 'create',
             'update', 'updateStatus', 'reorder' => 'edit',
             'destroy' => 'destroy',
