@@ -27,13 +27,13 @@ Both upstream endpoints return active records only. A successful complete import
 
 ## Automatic refresh
 
-Laravel schedules `logistics:sync-locations` every five minutes, skipping overlapping runs. For development keep this process running alongside the two application servers:
+Laravel schedules `logistics:sync-locations` twice daily at **6:00 AM and 6:00 PM India time (`Asia/Kolkata`)**, skipping overlapping runs. Manual updates remain available at any time. For development keep this process running alongside the two application servers:
 
 ```sh
 php artisan schedule:work
 ```
 
-In production configure the hosting scheduler to execute `php artisan schedule:run` every minute. Defining a Laravel schedule alone does not start a background worker. If a full sync lasts longer than five minutes, the next scheduled attempt waits for a later slot. Reboots stop the development processes.
+In production configure the hosting scheduler to execute `php artisan schedule:run` every minute. This checks whether an automatic import is due or a manual request is pending; it does not call Logistics every minute when there is no work. Defining a Laravel schedule alone does not start a background worker. Reboots stop the development processes.
 
 ## Application behavior
 
@@ -54,7 +54,7 @@ Integration tests fake the upstream service and exercise Basic authentication, s
 
 ## Admin-requested imports
 
-Deploy the new migration with `php artisan migrate --force` to create `location_sync_runs` and seed `countries.sync`. The existing scheduler handles manual updates through `logistics:sync-locations --pending` every minute, in the background. No separate Laravel queue worker is required. Keep the production `schedule:run` cron configured every minute; restart a long-running `schedule:work` process after deploying schedule changes. The default five-minute import also runs in the background and uses the same worker lock and progress tracking.
+Deploy the new migration with `php artisan migrate --force` to create `location_sync_runs` and seed `countries.sync`. The existing scheduler handles manual updates through `logistics:sync-locations --pending` every minute, in the background. No separate Laravel queue worker is required. Keep the production `schedule:run` cron configured every minute; restart a long-running `schedule:work` process after deploying schedule changes. The twice-daily automatic import also runs in the background and uses the same worker lock and progress tracking.
 
 `POST /api/v1/admin/countries/sync` returns 202 immediately with the queued/running update. Duplicate requests share the active run. Authenticated directory viewers poll `GET /api/v1/admin/countries/sync` or `/api/v1/admin/zipcodes/sync` to retrieve progress. The browser does not run the import or hold an HTTP connection open for it. Navigation/reloads do not interrupt the update. Closing the page stops browser polling but the scheduler continues the import.
 
@@ -65,3 +65,7 @@ For manual server-side processing of an already queued request:
 ```sh
 php artisan logistics:sync-locations --pending
 ```
+
+## Repairing duplicated postcode imports
+
+Migration `2026_12_05_000003_repair_zipcode_source_identity` repairs databases where an interrupted MySQL table creation omitted the unique Logistics zipcode ID index. It waits for the active import lock, archives the full pre-repair table in `zipcode_sync_duplicate_archive`, retains one row per source ID (latest active copy, otherwise latest inactive copy), and adds the database uniqueness constraint required by MySQL upsert. The archive remains available for recovery. Normal fresh installations already have the index and need no deduplication. Sync now refuses to run if the constraint is missing. Apply with `php artisan migrate --force`; it may wait several minutes for an in-flight import.

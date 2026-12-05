@@ -7,6 +7,7 @@ use App\Models\LocationSyncRun;
 use App\Models\Zipcode;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 
 class SyncLogisticsLocations
@@ -19,6 +20,9 @@ class SyncLogisticsLocations
         }
         $run = null;
         try {
+            if (! collect(Schema::getIndexes('zipcodes'))->contains(fn ($index) => $index['unique'] && $index['columns'] === ['logistics_zipcode_id'])) {
+                throw new RuntimeException('The zipcode source identity index is missing. Apply database migrations before synchronizing.');
+            }
             $run = Cache::lock('logistics-sync-request', 10)->block(3, function () use ($pendingOnly) {
                 // Obtaining the worker lock means any old running row lost its worker.
                 LocationSyncRun::where('status', 'running')->update(['status' => 'failed', 'message' => 'The previous update was interrupted. Please retry.', 'finished_at' => now()]);
