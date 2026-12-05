@@ -3,56 +3,25 @@
 namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Country;
-use App\Models\Zipcode;
+use App\Models\{Country, Zipcode};
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 
 class ZipcodeController extends Controller
 {
     public function index(Request $request)
     {
-        $request->validate(['per_page' => 'sometimes|integer|min:1|max:100']);
-        $result = Zipcode::with('country:id,name,code')->orderBy('id', 'desc')->paginate($request->integer('per_page', 10));
-        // Country choices belong to this feature; no extra countries permission is needed.
-        return response()->json(array_merge($result->toArray(), [
-            'countries' => Country::orderBy('name')->get(['id', 'name', 'code']),
-            'configured_country_ids' => Zipcode::pluck('country_id'),
-        ]));
-    }
-
-    private function validatedData(Request $request, ?Zipcode $zipcode = null): array
-    {
-        $data = $request->validate([
-            'country_id' => ['required', 'integer', 'exists:countries,id', Rule::unique('zipcodes', 'country_id')->ignore($zipcode?->id)],
-            'zipcodes' => ['required', 'string', 'max:10000000'],
+        $filters = $request->validate([
+            'per_page' => 'sometimes|integer|min:1|max:100', 'q' => 'nullable|string|max:100',
+            'country_id' => 'nullable|integer|exists:countries,id', 'is_active' => 'nullable|boolean',
         ]);
-        $codes = array_map(fn ($code) => strtoupper(trim(preg_replace('/\s+/', ' ', $code))), explode(',', $data['zipcodes']));
-        foreach ($codes as $code) {
-            if (!preg_match('/^[A-Z0-9][A-Z0-9 -]{0,19}$/D', $code)) {
-                throw ValidationException::withMessages(['zipcodes' => 'Each zipcode must be 1–20 letters or digits, with spaces or hyphens allowed. Separate entries with commas and do not leave empty entries.']);
-            }
-        }
-        $data['zipcodes'] = implode(', ', array_values(array_unique($codes)));
-        return $data;
-    }
-
-    public function store(Request $request)
-    {
-        $zipcode = Zipcode::create($this->validatedData($request));
-        return response()->json(['message' => 'Zipcodes saved successfully', 'data' => $zipcode->load('country:id,name,code')], 201);
-    }
-
-    public function update(Request $request, Zipcode $zipcode)
-    {
-        $zipcode->update($this->validatedData($request, $zipcode));
-        return response()->json(['message' => 'Zipcodes updated successfully', 'data' => $zipcode->load('country:id,name,code')]);
-    }
-
-    public function destroy(Zipcode $zipcode)
-    {
-        $zipcode->delete();
-        return response()->json(['message' => 'Zipcodes deleted successfully']);
+        $query = Zipcode::with('country:id,name,code,status')->orderBy('zipcode')->orderBy('id');
+        if ($request->filled('country_id')) $query->where('country_id', $filters['country_id']);
+        if ($request->filled('q')) $query->where(fn ($q) => $q->where('zipcode', 'like', $filters['q'].'%')->orWhere('area', 'like', '%'.$filters['q'].'%'));
+        if ($request->filled('is_active')) $query->where('is_active', $request->boolean('is_active'));
+        $result = $query->paginate($request->integer('per_page', 25));
+        return response()->json([...$result->toArray(),
+            'countries' => Country::orderBy('name')->get(['id', 'name', 'code', 'status']),
+            'synced_at' => Country::orderByDesc('synced_at')->first()?->synced_at?->toIso8601String(),
+        ]);
     }
 }

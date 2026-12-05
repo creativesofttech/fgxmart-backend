@@ -12,10 +12,10 @@ class Country extends Model
     protected $fillable = [
         'name',
         'code',
-        'status'
+        'status', 'logistics_country_id', 'synced_at'
     ];
 
     protected $casts = [
-        'status' => 'boolean'
+        'status' => 'boolean', 'synced_at' => 'datetime'
     ];
 }

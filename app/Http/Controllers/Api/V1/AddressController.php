@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\UserAddress;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class AddressController extends Controller
 {
@@ -26,7 +27,7 @@ class AddressController extends Controller
             'address_line_2' => 'nullable|string',
             'city' => 'required|string|max:100',
             'state' => 'required|string|max:100',
-            'country_id' => 'required|exists:countries,id',
+            'country_id' => ['required', Rule::exists('countries', 'id')->where('status', true)],
             'zipcode' => 'required|string|max:20',
             'is_default' => 'boolean'
         ]);
@@ -66,7 +67,7 @@ class AddressController extends Controller
             'address_line_2' => 'nullable|string',
             'city' => 'required|string|max:100',
             'state' => 'required|string|max:100',
-            'country_id' => 'required|exists:countries,id',
+            'country_id' => ['required', Rule::exists('countries', 'id')->where('status', true)],
             'zipcode' => 'required|string|max:20',
             'is_default' => 'boolean'
         ]);

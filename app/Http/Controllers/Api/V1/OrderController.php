@@ -32,6 +32,7 @@ class OrderController extends Controller
         }
 
         $address = $user->addresses()->with('country')->findOrFail($request->address_id);
+        app(\App\Services\LogisticsDirectory::class)->validateDestination($address->country, $address->zipcode);
         $primaryBank = BankAccount::where('is_primary', true)->first();
 
         // Calculate totals on server-side
