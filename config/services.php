@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'exchange_rates' => ['ca_bundle' => env('EXCHANGE_RATE_CA_BUNDLE')],
 
     /*
     |--------------------------------------------------------------------------

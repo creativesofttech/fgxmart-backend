@@ -93,24 +93,12 @@ class ProductController extends Controller
             $query->whereIn('category_id', $children->pluck('id')->push($categoryId));
         }
 
-        if ($request->has('min_price')) {
-            $query->where(function ($q) use ($request) {
-                $q->where('discount_price', '>=', $request->min_price)
-                    ->orWhere(function ($sq) use ($request) {
-                    $sq->whereNull('discount_price')->where('base_price', '>=', $request->min_price);
-                }
-                );
-            });
-        }
-
-        if ($request->has('max_price')) {
-            $query->where(function ($q) use ($request) {
-                $q->where('discount_price', '<=', $request->max_price)
-                    ->orWhere(function ($sq) use ($request) {
-                    $sq->whereNull('discount_price')->where('base_price', '<=', $request->max_price);
-                }
-                );
-            });
+        if ($request->hasAny(['min_price', 'max_price'])) {
+            $request->validate(['min_price' => 'nullable|numeric|min:0', 'max_price' => 'nullable|numeric|min:0']);
+            $rate = $request->is('api/v1/admin/*') ? 1 : app(\App\Services\ExchangeRates::class)->current()['rate'];
+            foreach (['min_price' => '>=', 'max_price' => '<='] as $field => $operator) {
+                if ($request->filled($field)) $query->whereRaw("ROUND(COALESCE(discount_price, base_price) * ?, 2) {$operator} CAST(? AS DECIMAL(20, 8))", [$rate, $request->input($field)]);
+            }
         }
 
         if ($request->has('sort')) {

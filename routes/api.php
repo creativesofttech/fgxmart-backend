@@ -11,6 +11,7 @@ Route::prefix('v1')->group(function () {
     Route::post('/register', [AuthController::class , 'register'])->middleware('throttle:5,1');
 
     // Public Data Routes
+    Route::get('/currency', fn (\App\Services\ExchangeRates $rates) => response()->json(['data' => $rates->current()]));
     Route::get('/search/suggestions', \App\Http\Controllers\Api\V1\SearchController::class)->middleware('throttle:120,1');
     Route::get('/brands', [\App\Http\Controllers\Api\V1\Admin\BrandController::class, 'index']);
     Route::get('/legal-pages/{page}', [\App\Http\Controllers\Api\V1\LegalPageController::class, 'show']);

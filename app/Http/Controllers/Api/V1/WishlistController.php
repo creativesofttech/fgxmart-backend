@@ -12,7 +12,7 @@ class WishlistController extends Controller
 {
     public function index(Request $request)
     {
-        $items = WishlistItem::with('product')
+        $items = WishlistItem::with('product.attributeValues.attribute')
             ->where('user_id', $request->user()->id)
             ->get();
 

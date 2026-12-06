@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class Order extends Model
 {
     protected $fillable = [
+        'currency', 'source_currency', 'exchange_rate', 'exchange_rate_date',
         'order_number',
         'view_hash',
         'user_id',
@@ -24,6 +25,7 @@ class Order extends Model
     ];
 
     protected $casts = [
+        'exchange_rate' => 'decimal:12', 'exchange_rate_date' => 'date',
         'shipping_address' => 'array',
         'bank_details' => 'array',
         'subtotal' => 'decimal:2',

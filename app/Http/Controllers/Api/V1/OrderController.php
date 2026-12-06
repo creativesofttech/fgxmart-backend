@@ -22,10 +22,11 @@ class OrderController extends Controller
         $request->validate([
             'address_id' => 'required|exists:user_addresses,id',
             'notes' => 'nullable|string',
+            'exchange_rate' => 'nullable|numeric|gt:0',
         ]);
 
         $user = $request->user();
-        $cartItems = CartItem::where('user_id', $user->id)->with('product')->get();
+        $cartItems = CartItem::where('user_id', $user->id)->with('product.attributeValues')->get();
 
         if ($cartItems->isEmpty()) {
             return response()->json(['message' => 'Cart is empty'], 400);
@@ -35,19 +36,29 @@ class OrderController extends Controller
         app(\App\Services\LogisticsDirectory::class)->validateDestination($address->country, $address->zipcode);
         $primaryBank = BankAccount::where('is_primary', true)->first();
 
-        // Calculate totals on server-side
+        $rates = app(\App\Services\ExchangeRates::class);
+        $quote = $rates->current();
+        if ($request->filled('exchange_rate') && abs((float) $request->exchange_rate - $quote['rate']) > 0.000000000001) {
+            return response()->json(['message' => 'The exchange rate changed. Refresh your cart to review the updated USD total.'], 409);
+        }
+        // INR source prices and the chosen USD quote are resolved on the server.
         $subtotal = 0;
+        $lines = [];
         foreach ($cartItems as $item) {
-            $price = $item->product->discount_price ?? $item->product->price;
-            $subtotal += $price * $item->quantity;
+            $source = app(\App\Services\ProductPricing::class)->unitInr($item->product, $item->options);
+            $price = $rates->usd($source['price']);
+            $line = round((float) $price * $item->quantity, 2);
+            $subtotal += $line;
+            $lines[$item->id] = [...$source, 'usd' => $price, 'subtotal' => $line];
         }
 
         $shipping = 0; // Future logic here
         $tax = 0;      // Future logic here
         $total = $subtotal + $shipping + $tax;
 
-        return DB::transaction(function () use ($user, $cartItems, $address, $primaryBank, $subtotal, $shipping, $tax, $total, $request) {
+        return DB::transaction(function () use ($user, $cartItems, $address, $primaryBank, $subtotal, $shipping, $tax, $total, $request, $quote, $lines) {
             $order = Order::create([
+                'currency' => 'USD', 'source_currency' => 'INR', 'exchange_rate' => $quote['rate'], 'exchange_rate_date' => $quote['date'],
                 'order_number' => 'FGX-' . strtoupper(Str::random(8)),
                 'view_hash' => Str::random(40),
                 'user_id' => $user->id,
@@ -63,14 +74,14 @@ class OrderController extends Controller
             ]);
 
             foreach ($cartItems as $item) {
-                $price = $item->product->discount_price ?? $item->product->price;
+                $line = $lines[$item->id];
                 OrderItem::create([
                     'order_id' => $order->id,
                     'product_id' => $item->product_id,
                     'product_name' => $item->product->name,
-                    'price' => $price,
+                    'price' => $line['usd'], 'source_price_inr' => $line['price'], 'sku' => $line['sku'], 'options' => $line['options'],
                     'quantity' => $item->quantity,
-                    'subtotal' => $price * $item->quantity,
+                    'subtotal' => $line['subtotal'],
                 ]);
             }
 

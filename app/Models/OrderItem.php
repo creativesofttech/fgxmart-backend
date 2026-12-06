@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class OrderItem extends Model
 {
     protected $fillable = [
+        'source_price_inr', 'options', 'sku',
         'order_id',
         'product_id',
         'product_name',
@@ -16,6 +17,7 @@ class OrderItem extends Model
     ];
 
     protected $casts = [
+        'source_price_inr' => 'decimal:2', 'options' => 'array',
         'price' => 'decimal:2',
         'subtotal' => 'decimal:2',
     ];

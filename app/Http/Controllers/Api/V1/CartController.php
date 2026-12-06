@@ -13,7 +13,7 @@ class CartController extends Controller
 {
     public function index(Request $request)
     {
-        $items = CartItem::with('product')
+        $items = CartItem::with('product.attributeValues.attribute')
             ->where('user_id', $request->user()->id)
             ->get();
 
@@ -45,7 +45,7 @@ class CartController extends Controller
             ]);
         }
 
-        return response()->json($cartItem->load('product'));
+        return response()->json($cartItem->load('product.attributeValues.attribute'));
     }
 
     public function update(Request $request, CartItem $cartItem)
@@ -58,7 +58,7 @@ class CartController extends Controller
 
         $cartItem->update(['quantity' => $request->quantity]);
 
-        return response()->json($cartItem->load('product'));
+        return response()->json($cartItem->load('product.attributeValues.attribute'));
     }
 
     public function destroy(Request $request, CartItem $cartItem)
