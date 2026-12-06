@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
             AdminSeeder::class,
             CategorySeeder::class,
             AttributeSeeder::class,
+            PackagingWeightSeeder::class,
             // Countries and zipcodes are imported by logistics:sync-locations.
             FaqSeeder::class,
         ]);

@@ -22,6 +22,7 @@ class PermissionSeeder extends Seeder
             'Products',
             'Categories',
             'Attributes',
+            'Packaging Weights',
             'Orders',
             'Localization',
             'Coupons',
